@@ -1,6 +1,6 @@
 ---
 name: implement-issue
-description: Use when given a GitHub Issue (URL or number) or a plain-language request to implement. Creates a new branch from the current branch, implements the change, verifies it on the iOS Simulator or Android Emulator, has two subagents perform a code review and a design review, addresses findings and re-requests review, and commits in appropriately sized units.
+description: Use when given a GitHub Issue (URL or number) or a plain-language request to implement. Creates a new branch from the current branch, implements the change, verifies it on the iOS Simulator or Android Emulator, has two subagents perform a code review and a design review, addresses findings and re-requests review, reports the result to the user, and commits in appropriately sized units only after the user approves.
 argument-hint: "[issue-url | issue-number | request]"
 ---
 Create a new branch from the current branch and implement the given Issue (or the plain-language request).
@@ -44,21 +44,27 @@ When you receive findings, proceed as follows.
 3. Ask both subagents to review again (you may continue with the same agents via SendMessage).
 4. Repeat until both reviewers report "no issues". If it does not converge after three rounds, summarize the remaining findings and consult the user.
 
-## 4. Commit
-Once step 3 concludes with no issues, commit in appropriately sized units. Treat invoking this skill as an instruction to commit.
-
-- Split commits by logical unit of change (e.g., refactoring vs. feature addition, main change vs. added tests).
-- Specify files explicitly with `git add` so that unintended files are not included.
-- Check the existing conventions (language, prefixes, how Issue numbers are written) with `git log` and follow them. Write the reason for the change (Why) in the commit body.
-
-## 5. Report
-Finally, report the following to the user.
+## 4. Report and request approval
+Once step 3 concludes with no issues, report the following to the user before committing anything.
 - The names of the base branch and the created branch
 - A summary of the changes
 - How the change was verified and the results
 - Review findings that were addressed, and findings that were not addressed with the reasons
-- The list of commits (`git log --oneline <base-branch>..HEAD`)
+- The proposed commits: for each one, the message and the files it includes
+
+Then ask the user for permission to commit, and stop until they reply. Invoking this skill is not permission to commit.
+
+If the user requests changes instead of approving, make them, redo the verification in step 2 if behavior is affected, redo the review in step 3, then report and ask again. If they only want the commit split or messages changed, revise the proposal and ask again.
+
+## 5. Commit
+Only after the user has given explicit permission in step 4, commit in appropriately sized units.
+
+- Split commits by logical unit of change (e.g., refactoring vs. feature addition, main change vs. added tests).
+- Specify files explicitly with `git add` so that unintended files are not included.
+- Check the existing conventions (language, prefixes, how Issue numbers are written) with `git log` and follow them. Write the reason for the change (Why) in the commit body.
+- When done, show the user the list of commits (`git log --oneline <base-branch>..HEAD`).
 
 ## Prohibited
+- Do not run `git commit` before the user gives permission in step 4.
 - Do not run `git push`, create pull requests, or merge. The user will instruct these separately if needed.
 - Do not read or commit files containing secrets, such as `.env`.
